@@ -147,9 +147,9 @@ describe("RgaDocument", () => {
   it("accepts a Unicode code point represented by a surrogate pair", () => {
     const document = new RgaDocument("A");
 
-    document.insert(null, "😀");
+    document.insert(null, "\u{1F600}");
 
-    expect(document.toString()).toBe("😀");
+    expect(document.toString()).toBe("\u{1F600}");
   });
 
   it("rejects an unpaired UTF-16 surrogate", () => {

@@ -14,7 +14,7 @@ describe("wire protocol validation", () => {
         type: "insert",
         elementId: { replicaId: "replica-1", counter: 1 },
         parentId: null,
-        value: "😀",
+        value: "\u{1F600}",
       },
     });
 

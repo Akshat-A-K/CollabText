@@ -172,7 +172,7 @@ export function Editor({ document, onBack }: EditorProps) {
     <section className="editor-page">
       <div className="editor-toolbar">
         <button className="quiet-button" onClick={onBack}>
-          <span aria-hidden="true">←</span> All documents
+          All documents
         </button>
         <div className="save-status">
           <span className={`status-dot ${ready ? "online" : ""}`} />

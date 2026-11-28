@@ -92,7 +92,7 @@ export function DocumentsView({ onOpen }: DocumentsViewProps) {
               key={document.id}
               onClick={() => onOpen(document)}
             >
-              <span className="document-icon" aria-hidden="true">▤</span>
+              <span className="document-icon" aria-hidden="true">DOC</span>
               <span className="document-card-title">{document.title}</span>
               <span className="document-card-role">{document.role}</span>
             </button>

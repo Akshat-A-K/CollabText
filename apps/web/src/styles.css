@@ -338,7 +338,9 @@ textarea:focus {
   border-radius: 8px;
   background: #eef2f4;
   color: #476174;
-  font-size: 18px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
 }
 
 .document-card-title {

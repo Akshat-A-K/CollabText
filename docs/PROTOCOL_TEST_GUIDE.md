@@ -36,8 +36,8 @@ The operation may be an `insert` or a `delete`.
 - An element ID has a non-empty replica ID of at most 128 characters and a
   positive integer counter.
 - An insert has a nullable parent ID and exactly one Unicode code point as
-  its value. An emoji such as `😀` is one code point; a multi-character value
-  such as `AB` is not.
+  its value. A supplementary code point such as `U+1F600` is still one code
+  point; a multi-character value such as `AB` is not.
 - A delete identifies the element to remove. It may also include a separate
   operation ID.
 - The message and operation objects are strict: unexpected fields are
@@ -67,7 +67,8 @@ validate authorization or prove that an operation is trustworthy.
 
 The focused protocol suite has three cases:
 
-1. Accept a valid emoji insert and derive its operation ID and replica ID.
+1. Accept a valid supplementary code point and derive its operation ID and
+   replica ID.
 2. Reject a zero counter, an insert containing multiple code points, and an
    unpaired UTF-16 surrogate.
 3. Accept a valid synchronization message with an owner role and no

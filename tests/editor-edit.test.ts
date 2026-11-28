@@ -34,8 +34,8 @@ describe("applyTextChange", () => {
   it("replaces text containing surrogate-pair characters", () => {
     const document = documentWithText("hi");
 
-    applyTextChange(document, "h😀");
+    applyTextChange(document, "h\u{1F600}");
 
-    expect(document.toString()).toBe("h😀");
+    expect(document.toString()).toBe("h\u{1F600}");
   });
 });
