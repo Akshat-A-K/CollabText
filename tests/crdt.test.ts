@@ -167,4 +167,124 @@ describe("RgaDocument", () => {
     expect(replicaB.tombstoneCount).toBe(1);
     expect(replicaC.tombstoneCount).toBe(1);
   });
+
+  it("records locally generated inserts and deletes in its operation history", () => {
+    const document = new RgaDocument("A");
+    const insert = document.insert(null, "A");
+    const deletion = document.delete(insert.elementId);
+
+    expect(document.hasOperation(insert.elementId)).toBe(true);
+    expect(document.hasOperation(deletion.operationId!)).toBe(true);
+    expect(document.getVersionSummary()).toEqual({
+      A: { contiguousPrefix: 2, additional: [] },
+    });
+  });
+
+  it("records operations received from another replica", () => {
+    const sender = new RgaDocument("A");
+    const receiver = new RgaDocument("B");
+    const operation = sender.insert(null, "A");
+
+    receiver.apply(operation);
+
+    expect(receiver.hasOperation(operation.elementId)).toBe(true);
+    expect(receiver.getVersionSummary()).toEqual({
+      A: { contiguousPrefix: 1, additional: [] },
+    });
+  });
+
+  it("does not record duplicate operation delivery twice", () => {
+    const sender = new RgaDocument("A");
+    const receiver = new RgaDocument("B");
+    const operation = sender.insert(null, "A");
+
+    expect(receiver.apply(operation)).toBe(true);
+    expect(receiver.apply(operation)).toBe(false);
+    expect(receiver.getVersionSummary()).toEqual({
+      A: { contiguousPrefix: 1, additional: [] },
+    });
+  });
+
+  it("summarizes operations from multiple replicas", () => {
+    const replicaA = new RgaDocument("A");
+    const replicaB = new RgaDocument("B");
+    const operationA = replicaA.insert(null, "A");
+    const operationB = replicaB.insert(null, "B");
+    const receiver = new RgaDocument("C");
+
+    receiver.apply(operationA);
+    receiver.apply(operationB);
+
+    expect(receiver.getVersionSummary()).toEqual({
+      A: { contiguousPrefix: 1, additional: [] },
+      B: { contiguousPrefix: 1, additional: [] },
+    });
+  });
+
+  it("represents gaps without claiming a complete prefix", () => {
+    const source = new RgaDocument("A");
+    const first = source.insert(null, "A");
+    source.insert(null, "B");
+    const fourth: Operation = {
+      type: "insert",
+      elementId: { replicaId: "A", counter: 4 },
+      parentId: null,
+      value: "D",
+    };
+    source.apply(fourth);
+
+    const receiver = new RgaDocument("B");
+    receiver.apply(first);
+    receiver.apply(fourth);
+
+    expect(receiver.getVersionSummary()).toEqual({
+      A: { contiguousPrefix: 1, additional: [4] },
+    });
+  });
+
+  it("returns operations known locally but absent from a supplied summary", () => {
+    const source = new RgaDocument("A");
+    const first = source.insert(null, "A");
+    const second = source.insert(null, "B");
+    const receiver = new RgaDocument("B");
+    receiver.apply(first);
+
+    const missing = source.getMissingOperations(receiver.getVersionSummary());
+
+    expect(missing).toEqual([second]);
+    expect(source.toString()).toBe("AB");
+  });
+
+  it("converges when missing operations are applied to another replica", () => {
+    const source = new RgaDocument("A");
+    source.insert(null, "A");
+    source.insert(null, "B");
+    const receiver = new RgaDocument("B");
+
+    for (const operation of source.getMissingOperations(receiver.getVersionSummary())) {
+      receiver.apply(operation);
+    }
+
+    expect(receiver.toString()).toBe(source.toString());
+    expect(receiver.getVersionSummary()).toEqual(source.getVersionSummary());
+  });
+
+  it("does not mutate the document while finding missing operations", () => {
+    const source = new RgaDocument("A");
+    source.insert(null, "A");
+    const receiver = new RgaDocument("B");
+    const before = {
+      text: source.toString(),
+      elements: source.elementCount,
+      tombstones: source.tombstoneCount,
+      summary: source.getVersionSummary(),
+    };
+
+    source.getMissingOperations(receiver.getVersionSummary());
+
+    expect(source.toString()).toBe(before.text);
+    expect(source.elementCount).toBe(before.elements);
+    expect(source.tombstoneCount).toBe(before.tombstones);
+    expect(source.getVersionSummary()).toEqual(before.summary);
+  });
 });

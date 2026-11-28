@@ -15,9 +15,17 @@ export type InsertOperation = {
 export type DeleteOperation = {
   type: "delete";
   elementId: ElementId;
+  operationId?: ElementId;
 };
 
 export type Operation = InsertOperation | DeleteOperation;
+
+export type ReplicaSequence = {
+  contiguousPrefix: number;
+  additional: number[];
+};
+
+export type VersionSummary = Record<ReplicaId, ReplicaSequence>;
 
 type Element = InsertOperation & {
   deleted: boolean;
@@ -38,6 +46,7 @@ export class RgaDocument {
   private elements = new Map<string, Element>();
   private children = new Map<string, ElementId[]>();
   private deletedBeforeInsert = new Set<string>();
+  private operations = new Map<string, Operation>();
   private nextCounter = 1;
 
   public constructor(public replicaId: ReplicaId) {}
@@ -58,12 +67,32 @@ export class RgaDocument {
   }
 
   public delete(elementId: ElementId): DeleteOperation {
-    const operation: DeleteOperation = { type: "delete", elementId };
+    const operation: DeleteOperation = {
+      type: "delete",
+      elementId,
+      operationId: {
+        replicaId: this.replicaId,
+        counter: this.nextCounter++,
+      },
+    };
     this.apply(operation);
     return operation;
   }
 
   public apply(operation: Operation): boolean {
+    const operationKey = this.operationKey(operation);
+    if (this.operations.has(operationKey)) {
+      return false;
+    }
+
+    this.operations.set(operationKey, operation);
+    const operationId = this.operationId(operation);
+    if (
+      operationId.replicaId === this.replicaId &&
+      operationId.counter >= this.nextCounter
+    ) {
+      this.nextCounter = operationId.counter + 1;
+    }
     if (operation.type === "delete") {
       return this.applyDelete(operation.elementId);
     }
@@ -85,6 +114,66 @@ export class RgaDocument {
   public get tombstoneCount(): number {
     return [...this.elements.values()].filter((element) => element.deleted)
       .length;
+  }
+
+  public hasOperation(operationId: ElementId): boolean {
+    return (
+      this.operations.has(`insert:${idKey(operationId)}`) ||
+      this.operations.has(`delete:${idKey(operationId)}`)
+    );
+  }
+
+  public getVersionSummary(): VersionSummary {
+    const countersByReplica = new Map<ReplicaId, number[]>();
+    for (const operation of this.operations.values()) {
+      const operationId = this.operationId(operation);
+      const counters = countersByReplica.get(operationId.replicaId) ?? [];
+      counters.push(operationId.counter);
+      countersByReplica.set(operationId.replicaId, counters);
+    }
+
+    const summary: VersionSummary = {};
+    for (const [replicaId, counters] of countersByReplica) {
+      const uniqueCounters = [...new Set(counters)].sort((left, right) => left - right);
+      let contiguousPrefix = 0;
+      while (uniqueCounters.includes(contiguousPrefix + 1)) {
+        contiguousPrefix++;
+      }
+
+      summary[replicaId] = {
+        contiguousPrefix,
+        additional: uniqueCounters.filter((counter) => counter > contiguousPrefix),
+      };
+    }
+    return summary;
+  }
+
+  public getMissingOperations(summary: VersionSummary): Operation[] {
+    return [...this.operations.values()].filter(
+      (operation) => !this.summaryContains(summary, this.operationId(operation)),
+    );
+  }
+
+  private operationId(operation: Operation): ElementId {
+    return operation.type === "insert"
+      ? operation.elementId
+      : (operation.operationId ?? operation.elementId);
+  }
+
+  private operationKey(operation: Operation): string {
+    return `${operation.type}:${idKey(this.operationId(operation))}`;
+  }
+
+  private summaryContains(summary: VersionSummary, operationId: ElementId): boolean {
+    const replicaSummary = summary[operationId.replicaId];
+    if (replicaSummary === undefined) {
+      return false;
+    }
+
+    return (
+      operationId.counter <= replicaSummary.contiguousPrefix ||
+      replicaSummary.additional.includes(operationId.counter)
+    );
   }
 
   private applyInsert(operation: InsertOperation): boolean {
