@@ -15,6 +15,23 @@ describe("RgaDocument", () => {
     expect(second.parentId).toEqual(first.elementId);
   });
 
+  it("converges when a replica inserts before an existing child", () => {
+    const source = new RgaDocument("A");
+    const first = source.insert(null, "a");
+    const second = source.insert(first.elementId, "b");
+    source.insert(second.elementId, "c");
+    const receiver = new RgaDocument("B");
+    for (const operation of source.getMissingOperations({})) {
+      receiver.apply(operation);
+    }
+
+    const insertion = source.insert(first.elementId, "x");
+    receiver.apply(insertion);
+
+    expect(source.toString()).toBe("axbc");
+    expect(receiver.toString()).toBe(source.toString());
+  });
+
   it("keeps deleted elements as tombstones", () => {
     const document = new RgaDocument("A");
     const first = document.insert(null, "A");
@@ -108,8 +125,54 @@ describe("RgaDocument", () => {
     const document = new RgaDocument("A");
 
     expect(() => document.insert(null, "AB")).toThrow(
-      "RGA insert currently accepts exactly one character",
+      "RGA insert currently accepts exactly one Unicode code point",
     );
+  });
+
+  it("supports inserting before an existing child", () => {
+    const document = new RgaDocument("A");
+    const first = document.insert(null, "A");
+    const second = document.insert(first.elementId, "B");
+
+    document.insert(first.elementId, "X");
+
+    expect(document.toString()).toBe("AXB");
+    expect(document.getVisibleElementIds()).toEqual([
+      first.elementId,
+      { replicaId: "A", counter: 3 },
+      second.elementId,
+    ]);
+  });
+
+  it("accepts a Unicode code point represented by a surrogate pair", () => {
+    const document = new RgaDocument("A");
+
+    document.insert(null, "😀");
+
+    expect(document.toString()).toBe("😀");
+  });
+
+  it("rejects an unpaired UTF-16 surrogate", () => {
+    const document = new RgaDocument("A");
+
+    expect(() => document.insert(null, "\ud800")).toThrow(
+      "RGA insert currently accepts exactly one Unicode code point",
+    );
+  });
+
+  it("advances the local counter past observed remote operation counters", () => {
+    const document = new RgaDocument("A");
+    const remote: Operation = {
+      type: "insert",
+      elementId: { replicaId: "B", counter: 7 },
+      parentId: null,
+      value: "B",
+    };
+
+    document.apply(remote);
+    const local = document.insert(null, "A");
+
+    expect(local.elementId.counter).toBe(8);
   });
 
   it("ignores a duplicate delete operation", () => {
@@ -224,7 +287,7 @@ describe("RgaDocument", () => {
   it("represents gaps without claiming a complete prefix", () => {
     const source = new RgaDocument("A");
     const first = source.insert(null, "A");
-    source.insert(null, "B");
+    source.insert(first.elementId, "B");
     const fourth: Operation = {
       type: "insert",
       elementId: { replicaId: "A", counter: 4 },
@@ -245,7 +308,7 @@ describe("RgaDocument", () => {
   it("returns operations known locally but absent from a supplied summary", () => {
     const source = new RgaDocument("A");
     const first = source.insert(null, "A");
-    const second = source.insert(null, "B");
+    const second = source.insert(first.elementId, "B");
     const receiver = new RgaDocument("B");
     receiver.apply(first);
 
@@ -257,8 +320,8 @@ describe("RgaDocument", () => {
 
   it("converges when missing operations are applied to another replica", () => {
     const source = new RgaDocument("A");
-    source.insert(null, "A");
-    source.insert(null, "B");
+    const first = source.insert(null, "A");
+    source.insert(first.elementId, "B");
     const receiver = new RgaDocument("B");
 
     for (const operation of source.getMissingOperations(receiver.getVersionSummary())) {

@@ -38,8 +38,19 @@ function idKey(id: ElementId | null): string {
 }
 
 function compareIds(left: ElementId, right: ElementId): number {
-  const replicaOrder = left.replicaId.localeCompare(right.replicaId);
-  return replicaOrder !== 0 ? replicaOrder : left.counter - right.counter;
+  const counterOrder = right.counter - left.counter;
+  return counterOrder !== 0
+    ? counterOrder
+    : left.replicaId.localeCompare(right.replicaId);
+}
+
+export function isSingleUnicodeCodePoint(value: string): boolean {
+  const characters = [...value];
+  if (characters.length !== 1) {
+    return false;
+  }
+  const codePoint = characters[0]?.codePointAt(0);
+  return codePoint !== undefined && (codePoint < 0xd800 || codePoint > 0xdfff);
 }
 
 export class RgaDocument {
@@ -52,8 +63,8 @@ export class RgaDocument {
   public constructor(public replicaId: ReplicaId) {}
 
   public insert(parentId: ElementId | null, value: string): InsertOperation {
-    if (value.length !== 1) {
-      throw new Error("RGA insert currently accepts exactly one character");
+    if (!isSingleUnicodeCodePoint(value)) {
+      throw new Error("RGA insert currently accepts exactly one Unicode code point");
     }
 
     const operation: InsertOperation = {
@@ -87,10 +98,7 @@ export class RgaDocument {
 
     this.operations.set(operationKey, operation);
     const operationId = this.operationId(operation);
-    if (
-      operationId.replicaId === this.replicaId &&
-      operationId.counter >= this.nextCounter
-    ) {
+    if (operationId.counter >= this.nextCounter) {
       this.nextCounter = operationId.counter + 1;
     }
     if (operation.type === "delete") {
@@ -114,6 +122,12 @@ export class RgaDocument {
   public get tombstoneCount(): number {
     return [...this.elements.values()].filter((element) => element.deleted)
       .length;
+  }
+
+  public getVisibleElementIds(): ElementId[] {
+    return this.linearizedElements()
+      .filter((element) => !element.deleted)
+      .map((element) => element.elementId);
   }
 
   public hasOperation(operationId: ElementId): boolean {

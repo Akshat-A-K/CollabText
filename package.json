@@ -5,7 +5,12 @@
   "main": "index.js",
   "scripts": {
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "dev:server": "tsx watch apps/relay/src/main.ts",
+    "dev:web": "vite --config apps/web/vite.config.ts",
+    "db:migrate": "tsx apps/relay/src/migrate.ts",
+    "build:web": "vite build --config apps/web/vite.config.ts",
+    "start:server": "tsx apps/relay/src/main.ts"
   },
   "keywords": [],
   "author": "",
@@ -20,7 +25,26 @@
   "packageManager": "pnpm@12.14.0",
   "type": "module",
   "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/node": "^26.6.11",
+    "@types/pg": "^8.23.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.0",
+    "pg-mem": "^3.0.14",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.3",
+    "vite": "^8.4.0",
     "vitest": "^3.2.4"
+  },
+  "dependencies": {
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ws": "^8.23.0",
+    "zod": "^4.6.7"
   }
 }
