@@ -9,6 +9,7 @@
     "dev:server": "tsx watch apps/relay/src/main.ts",
     "dev:web": "vite --config apps/web/vite.config.ts",
     "db:migrate": "tsx apps/relay/src/migrate.ts",
+    "measure": "tsx experiments/measurements.ts",
     "build:web": "vite build --config apps/web/vite.config.ts",
     "start:server": "tsx apps/relay/src/main.ts"
   },
@@ -32,6 +33,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.3.0",
+    "fake-indexeddb": "^6.2.8",
     "pg-mem": "^3.0.14",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",

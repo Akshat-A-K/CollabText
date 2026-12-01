@@ -19,7 +19,7 @@ describe("wire protocol validation", () => {
     });
 
     expect(parsed.success).toBe(true);
-    if (parsed.success) {
+    if (parsed.success && parsed.data.type === "operation") {
       expect(operationId(parsed.data.operation)).toBe("insert:replica-1:1");
       expect(operationReplicaId(parsed.data.operation)).toBe("replica-1");
     }
@@ -54,10 +54,34 @@ describe("wire protocol validation", () => {
     expect(
       serverMessageSchema.safeParse({
         type: "sync",
-        replicaId: "replica-1",
+        replicaId: "00000000-0000-4000-8000-000000000001",
         role: "owner",
+        summary: {
+          "replica-1": { contiguousPrefix: 3, additional: [5] },
+        },
         operations: [],
       }).success,
     ).toBe(true);
+  });
+
+  it("validates client synchronization summaries", () => {
+    expect(
+      clientMessageSchema.safeParse({
+        type: "sync",
+        replicaId: "00000000-0000-4000-8000-000000000001",
+        summary: {
+          "replica-1": { contiguousPrefix: 3, additional: [5] },
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      clientMessageSchema.safeParse({
+        type: "sync",
+        replicaId: "00000000-0000-4000-8000-000000000001",
+        summary: {
+          "replica-1": { contiguousPrefix: -1, additional: [] },
+        },
+      }).success,
+    ).toBe(false);
   });
 });
