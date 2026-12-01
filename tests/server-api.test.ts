@@ -1,4 +1,5 @@
 import type { Server } from "node:http";
+import { randomUUID } from "node:crypto";
 import { newDb } from "pg-mem";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Pool } from "pg";
@@ -8,7 +9,11 @@ import {
   type CollabTextApplication,
 } from "../apps/relay/src/server.js";
 import { migrateDatabase } from "../apps/relay/src/database.js";
-import type { Operation } from "../packages/crdt/src/index.js";
+import {
+  RgaDocument,
+  type Operation,
+  type VersionSummary,
+} from "../packages/crdt/src/index.js";
 import { serverMessageSchema } from "../packages/crdt/src/protocol.js";
 
 const webOrigin = "http://127.0.0.1:5173";
@@ -87,20 +92,40 @@ async function connectToDocument(
   baseUrl: string,
   documentId: string,
   cookie: string,
-): Promise<{ socket: WebSocket; replicaId: string; operations: Operation[] }> {
+  replicaId = randomUUID(),
+  summary: VersionSummary = {},
+): Promise<{
+  socket: WebSocket;
+  replicaId: string;
+  summary: VersionSummary;
+  operations: Operation[];
+}> {
   const url = baseUrl.replace(/^http/, "ws");
   const socket = new WebSocket(
     `${url}/ws?documentId=${encodeURIComponent(documentId)}`,
     { headers: { Cookie: cookie, Origin: webOrigin } },
   );
   testSockets.push(socket);
-  const parsed = serverMessageSchema.safeParse(await nextMessage(socket));
+  const response = nextMessage(socket);
+  await new Promise<void>((resolve, reject) => {
+    socket.once("open", resolve);
+    socket.once("error", reject);
+  });
+  socket.send(
+    JSON.stringify({
+      type: "sync",
+      replicaId,
+      summary,
+    }),
+  );
+  const parsed = serverMessageSchema.safeParse(await response);
   if (!parsed.success || parsed.data.type !== "sync") {
     throw new Error("Expected an initial WebSocket sync message");
   }
   return {
     socket,
     replicaId: parsed.data.replicaId,
+    summary: parsed.data.summary,
     operations: parsed.data.operations,
   };
 }
@@ -231,6 +256,112 @@ describe("document service API", () => {
     expect(privateDocument.status).toBe(404);
   });
 
+  it("relays concurrent edits between three connected clients", async () => {
+    const ownerCookie = await register(testServer.baseUrl, "owner@example.com");
+    const firstCookie = await register(testServer.baseUrl, "first@example.com");
+    const secondCookie = await register(testServer.baseUrl, "second@example.com");
+    const created = await fetch(`${testServer.baseUrl}/api/documents`, {
+      method: "POST",
+      headers: {
+        Cookie: ownerCookie,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ title: "Three clients" }),
+    });
+    const createdBody = (await created.json()) as {
+      document: { id: string };
+    };
+
+    for (const email of ["first@example.com", "second@example.com"]) {
+      const response = await fetch(
+        `${testServer.baseUrl}/api/documents/${createdBody.document.id}/share`,
+        {
+          method: "POST",
+          headers: {
+            Cookie: ownerCookie,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ email, role: "editor" }),
+        },
+      );
+      expect(response.status).toBe(204);
+    }
+
+    const owner = await connectToDocument(
+      testServer.baseUrl,
+      createdBody.document.id,
+      ownerCookie,
+    );
+    const first = await connectToDocument(
+      testServer.baseUrl,
+      createdBody.document.id,
+      firstCookie,
+    );
+    const second = await connectToDocument(
+      testServer.baseUrl,
+      createdBody.document.id,
+      secondCookie,
+    );
+    const base: Operation = {
+      type: "insert",
+      elementId: { replicaId: owner.replicaId, counter: 1 },
+      parentId: null,
+      value: "A",
+    };
+    const firstInsert: Operation = {
+      type: "insert",
+      elementId: { replicaId: first.replicaId, counter: 1 },
+      parentId: null,
+      value: "B",
+    };
+    const secondInsert: Operation = {
+      type: "insert",
+      elementId: { replicaId: second.replicaId, counter: 1 },
+      parentId: null,
+      value: "C",
+    };
+
+    const firstGetsBase = nextMessage(first.socket);
+    const secondGetsBase = nextMessage(second.socket);
+    owner.socket.send(JSON.stringify({ type: "operation", operation: base }));
+    await Promise.all([firstGetsBase, secondGetsBase]);
+
+    const ownerGetsFirst = nextMessage(owner.socket);
+    const secondGetsFirst = nextMessage(second.socket);
+    first.socket.send(
+      JSON.stringify({ type: "operation", operation: firstInsert }),
+    );
+    await Promise.all([ownerGetsFirst, secondGetsFirst]);
+
+    const ownerGetsSecond = nextMessage(owner.socket);
+    const firstGetsSecond = nextMessage(first.socket);
+    second.socket.send(
+      JSON.stringify({ type: "operation", operation: secondInsert }),
+    );
+    await Promise.all([ownerGetsSecond, firstGetsSecond]);
+
+    const operationLogs = [
+      [base, firstInsert, secondInsert],
+      [base, secondInsert, firstInsert],
+      [base, firstInsert, secondInsert],
+    ];
+    const texts = operationLogs.map((operations, index) => {
+      const replicaId = [owner.replicaId, first.replicaId, second.replicaId][
+        index
+      ];
+      if (replicaId === undefined) {
+        throw new Error("Missing replica ID");
+      }
+      const document = new RgaDocument(replicaId);
+      for (const operation of operations) {
+        document.apply(operation);
+      }
+      return document.toString();
+    });
+    expect(texts[0]).toBe(texts[1]);
+    expect(texts[1]).toBe(texts[2]);
+  });
+
   it("relays authorized edits and syncs missed operations after reconnect", async () => {
     const ownerCookie = await register(
       testServer.baseUrl,
@@ -283,10 +414,12 @@ describe("document service API", () => {
       createdBody.document.id,
       ownerCookie,
     );
+    const editorReplicaId = randomUUID();
     const editor = await connectToDocument(
       testServer.baseUrl,
       createdBody.document.id,
       editorCookie,
+      editorReplicaId,
     );
     const firstOperation: Operation = {
       type: "insert",
@@ -330,11 +463,30 @@ describe("document service API", () => {
       testServer.baseUrl,
       createdBody.document.id,
       editorCookie,
+      editorReplicaId,
+      {
+        [owner.replicaId]: { contiguousPrefix: 1, additional: [] },
+        [editorReplicaId]: { contiguousPrefix: 0, additional: [2] },
+      },
     );
-    expect(reconnectingEditor.operations).toEqual([
-      firstOperation,
-      secondOperation,
-    ]);
+    expect(reconnectingEditor.operations).toEqual([secondOperation]);
+    expect(reconnectingEditor.summary).toEqual({
+      [owner.replicaId]: { contiguousPrefix: 2, additional: [] },
+    });
+    const offlineOperation: Operation = {
+      type: "insert",
+      elementId: { replicaId: editorReplicaId, counter: 2 },
+      parentId: firstOperation.elementId,
+      value: "!",
+    };
+    const receivedOfflineEdit = nextMessage(owner.socket);
+    reconnectingEditor.socket.send(
+      JSON.stringify({ type: "operation", operation: offlineOperation }),
+    );
+    expect(await receivedOfflineEdit).toMatchObject({
+      type: "operation",
+      operation: offlineOperation,
+    });
 
     const editorClose = new Promise<number>((resolve) => {
       reconnectingEditor.socket.once("close", (code) => resolve(code));

@@ -8,8 +8,10 @@ import express, {
 import { Pool } from "pg";
 import { WebSocket, WebSocketServer } from "ws";
 import { z } from "zod";
+import { RgaDocument } from "../../../packages/crdt/src/index.js";
 import {
   clientMessageSchema,
+  operationSchema,
   operationId,
   operationReplicaId,
 } from "../../../packages/crdt/src/protocol.js";
@@ -60,6 +62,7 @@ type Peer = {
   userId: string;
   sessionTokenHash: string;
   canEdit: boolean;
+  syncing: boolean;
   ready: boolean;
   pending: string[];
   expirationTimer: NodeJS.Timeout;
@@ -506,10 +509,11 @@ export function createApplication(
         const documentId = parsedDocumentId.data;
         const peer: Peer = {
           socket: webSocket,
-          replicaId: randomUUID(),
+          replicaId: "",
           userId: user.id,
           sessionTokenHash: hashSessionToken(token),
           canEdit: membership.role !== "viewer",
+          syncing: false,
           ready: false,
           pending: [],
           expirationTimer: setTimeout(
@@ -519,34 +523,6 @@ export function createApplication(
         };
         const peers = documentPeers(rooms, documentId);
         peers.add(peer);
-
-        void (async () => {
-          const result = await pool.query<{ operation: unknown }>(
-            `SELECT operation FROM document_operations
-             WHERE document_id = $1
-             ORDER BY created_at, operation_id`,
-            [documentId],
-          );
-          if (webSocket.readyState !== WebSocket.OPEN) {
-            return;
-          }
-          webSocket.send(
-            JSON.stringify({
-              type: "sync",
-              replicaId: peer.replicaId,
-              role: membership.role,
-              operations: result.rows.map((row) => row.operation),
-            }),
-          );
-          peer.ready = true;
-          for (const pendingMessage of peer.pending) {
-            webSocket.send(pendingMessage);
-          }
-          peer.pending.length = 0;
-        })().catch((error: unknown) => {
-          console.error("Failed to synchronize document", error);
-          webSocket.close(1011, "Synchronization failed");
-        });
 
         webSocket.on("message", (data, isBinary) => {
           if (isBinary) {
@@ -565,23 +541,78 @@ export function createApplication(
             webSocket.close(1008, "Invalid operation");
             return;
           }
+          if (parsed.data.type === "sync") {
+            const syncRequest = parsed.data;
+            if (peer.syncing || peer.ready) {
+              webSocket.close(1008, "Synchronization already started");
+              return;
+            }
+            peer.replicaId = syncRequest.replicaId;
+            peer.syncing = true;
+            void (async () => {
+              const result = await pool.query<{ operation: unknown }>(
+                `SELECT operation FROM document_operations
+                 WHERE document_id = $1
+                 ORDER BY created_at, operation_id`,
+                [documentId],
+              );
+              const operations = result.rows.map((row) =>
+                operationSchema.parse(row.operation),
+              );
+              const document = new RgaDocument(peer.replicaId);
+              for (const operation of operations) {
+                document.apply(operation);
+              }
+              if (webSocket.readyState !== WebSocket.OPEN) {
+                return;
+              }
+              webSocket.send(
+                JSON.stringify({
+                  type: "sync",
+                  replicaId: peer.replicaId,
+                  role: membership.role,
+                  summary: document.getVersionSummary(),
+                  operations: document.getMissingOperations(syncRequest.summary),
+                }),
+              );
+              peer.ready = true;
+              peer.syncing = false;
+              for (const pendingMessage of peer.pending) {
+                webSocket.send(pendingMessage);
+              }
+              peer.pending.length = 0;
+            })().catch((error: unknown) => {
+              console.error("Failed to synchronize document", error);
+              webSocket.close(1011, "Synchronization failed");
+            });
+            return;
+          }
+          const operationMessage = parsed.data;
+          if (operationMessage.type !== "operation") {
+            webSocket.close(1008, "Invalid operation");
+            return;
+          }
+          if (!peer.ready) {
+            webSocket.close(1008, "Synchronize before sending operations");
+            return;
+          }
           if (
             !peer.canEdit ||
-            operationReplicaId(parsed.data.operation) !== peer.replicaId
+            operationReplicaId(operationMessage.operation) !== peer.replicaId
           ) {
             webSocket.close(1008, "Operation not permitted");
             return;
           }
 
           void (async () => {
-            const key = operationId(parsed.data.operation);
+            const key = operationId(operationMessage.operation);
             const inserted = await pool.query(
               `INSERT INTO document_operations
                  (document_id, operation_id, operation)
                VALUES ($1, $2, $3)
                ON CONFLICT (document_id, operation_id) DO NOTHING
                RETURNING operation_id`,
-              [documentId, key, parsed.data.operation],
+              [documentId, key, operationMessage.operation],
             );
             if (inserted.rowCount === 0) {
               return;
@@ -593,7 +624,7 @@ export function createApplication(
 
             const message = JSON.stringify({
               type: "operation",
-              operation: parsed.data.operation,
+              operation: operationMessage.operation,
             });
             for (const target of peers) {
               if (target === peer || target.socket.readyState !== WebSocket.OPEN) {

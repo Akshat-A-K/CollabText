@@ -6,6 +6,7 @@ import {
   type DocumentSummary,
 } from "./api.js";
 import { applyTextChange } from "./edit.js";
+import { getReplicaId, LocalDocumentStore } from "./local-store.js";
 
 type EditorProps = {
   document: DocumentSummary;
@@ -15,8 +16,14 @@ type EditorProps = {
 export function Editor({ document, onBack }: EditorProps) {
   const documentRef = useRef<RgaDocument | null>(null);
   const socketRef = useRef<WebSocket | null>(null);
+  const storeRef = useRef<LocalDocumentStore | null>(null);
+  const replicaIdRef = useRef("");
+  const persistQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const syncedRef = useRef(false);
+  const persistenceFailedRef = useRef(false);
   const [text, setText] = useState("");
   const [ready, setReady] = useState(false);
+  const [connected, setConnected] = useState(false);
   const [status, setStatus] = useState("Connecting...");
   const [role, setRole] = useState(document.role);
   const [shareEmail, setShareEmail] = useState("");
@@ -28,14 +35,20 @@ export function Editor({ document, onBack }: EditorProps) {
     let active = true;
     let retryTimer: number | undefined;
     let currentSocket: WebSocket | null = null;
+    let localStore: LocalDocumentStore | null = null;
     setReady(false);
+    setConnected(false);
     setText("");
     setStatus("Connecting...");
     setRole(document.role);
     documentRef.current = null;
+    storeRef.current = null;
+    syncedRef.current = false;
+    persistenceFailedRef.current = false;
+    persistQueueRef.current = Promise.resolve();
 
     function connect(): void {
-      if (!active) {
+      if (!active || localStore === null || documentRef.current === null) {
         return;
       }
       const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -46,52 +59,115 @@ export function Editor({ document, onBack }: EditorProps) {
 
       socket.onopen = () => {
         if (active) {
-          setStatus("Securing your connection...");
+          setStatus("Synchronizing local edits...");
+          void persistQueueRef.current
+            .then(() => {
+              if (persistenceFailedRef.current) {
+                throw new Error("Local edits could not be saved.");
+              }
+              const currentDocument = documentRef.current;
+              if (
+                active &&
+                currentDocument !== null &&
+                socket.readyState === WebSocket.OPEN
+              ) {
+                socket.send(
+                  JSON.stringify({
+                    type: "sync",
+                    replicaId: replicaIdRef.current,
+                    summary: currentDocument.getVersionSummary(),
+                  }),
+                );
+              }
+            })
+            .catch((error: unknown) => {
+              setStatus(
+                error instanceof Error
+                  ? `Could not save local edits: ${error.message}`
+                  : "Could not save local edits.",
+              );
+              socket.close();
+            });
         }
       };
 
+      let messageQueue = Promise.resolve();
       socket.onmessage = (event: MessageEvent<string>) => {
-        let payload: unknown;
-        try {
-          payload = JSON.parse(event.data);
-        } catch (error) {
-          if (error instanceof SyntaxError) {
-            setStatus("Received an invalid server message.");
+        messageQueue = messageQueue
+          .then(async () => {
+            let payload: unknown;
+            try {
+              payload = JSON.parse(event.data);
+            } catch (error) {
+              if (error instanceof SyntaxError) {
+                throw new Error("Received an invalid server message.");
+              }
+              throw error;
+            }
+            const parsed = serverMessageSchema.safeParse(payload);
+            if (!parsed.success) {
+              throw new Error("Received an unsupported server message.");
+            }
+
+            const message = parsed.data;
+            if (message.type === "sync") {
+              if (message.replicaId !== replicaIdRef.current) {
+                throw new Error("The relay returned an unexpected replica ID.");
+              }
+              const currentDocument = documentRef.current;
+              if (currentDocument === null || localStore === null) {
+                throw new Error("The local document is unavailable.");
+              }
+              await localStore.saveOperations(document.id, message.operations);
+              for (const operation of message.operations) {
+                currentDocument.apply(operation);
+              }
+              await persistQueueRef.current;
+              const missing = currentDocument.getMissingOperations(
+                message.summary,
+              );
+              setRole(message.role);
+              if (message.role !== "viewer") {
+                for (const operation of missing) {
+                  socket.send(
+                    JSON.stringify({ type: "operation", operation }),
+                  );
+                }
+              }
+              setText(currentDocument.toString());
+              setReady(true);
+              syncedRef.current = true;
+              setConnected(true);
+              setStatus("Connected");
+              return;
+            }
+            if (message.type === "operation") {
+              const currentDocument = documentRef.current;
+              if (currentDocument !== null && localStore !== null) {
+                await localStore.saveOperations(document.id, [
+                  message.operation,
+                ]);
+                if (currentDocument.apply(message.operation)) {
+                  setText(currentDocument.toString());
+                }
+              } else {
+                throw new Error("Local document storage is unavailable.");
+              }
+              return;
+            }
+
+            throw new Error(`The relay reported an error: ${message.code}`);
+          })
+          .catch((error: unknown) => {
+            if (active) {
+              setStatus(
+                error instanceof Error
+                  ? error.message
+                  : "Could not synchronize the document.",
+              );
+            }
             socket.close();
-            return;
-          }
-          throw error;
-        }
-        const parsed = serverMessageSchema.safeParse(payload);
-        if (!parsed.success) {
-          setStatus("Received an unsupported server message.");
-          socket.close();
-          return;
-        }
-
-        const message = parsed.data;
-        if (message.type === "sync") {
-          const nextDocument = new RgaDocument(message.replicaId);
-          for (const operation of message.operations) {
-            nextDocument.apply(operation);
-          }
-          documentRef.current = nextDocument;
-          setText(nextDocument.toString());
-          setRole(message.role);
-          setReady(true);
-          setStatus("Connected");
-          return;
-        }
-        if (message.type === "operation") {
-          const currentDocument = documentRef.current;
-          if (currentDocument?.apply(message.operation)) {
-            setText(currentDocument.toString());
-          }
-          return;
-        }
-
-        setStatus("Could not save an edit. Reconnecting...");
-        socket.close();
+          });
       };
 
       socket.onerror = () => {
@@ -99,16 +175,49 @@ export function Editor({ document, onBack }: EditorProps) {
       };
 
       socket.onclose = () => {
+        syncedRef.current = false;
         if (!active) {
           return;
         }
-        setReady(false);
-        setStatus("Connection lost. Reconnecting...");
+        setConnected(false);
+        setStatus("Offline. Local edits will sync after reconnecting.");
         retryTimer = window.setTimeout(connect, 1200);
       };
     }
 
-    connect();
+    void (async () => {
+      try {
+        localStore = await LocalDocumentStore.open(window.indexedDB);
+        if (!active) {
+          localStore.close();
+          return;
+        }
+        storeRef.current = localStore;
+        replicaIdRef.current = getReplicaId(document.id);
+        const cachedOperations = await localStore.loadOperations(document.id);
+        if (!active) {
+          return;
+        }
+        const localDocument = new RgaDocument(replicaIdRef.current);
+        for (const operation of cachedOperations) {
+          localDocument.apply(operation);
+        }
+        documentRef.current = localDocument;
+        setText(localDocument.toString());
+        setReady(true);
+        setStatus("Local document ready. Connecting...");
+        connect();
+      } catch (error) {
+        if (active) {
+          setStatus(
+            error instanceof Error
+              ? `Could not open local document storage: ${error.message}`
+              : "Could not open local document storage.",
+          );
+        }
+      }
+    })();
+
     return () => {
       active = false;
       if (retryTimer !== undefined) {
@@ -116,16 +225,21 @@ export function Editor({ document, onBack }: EditorProps) {
       }
       socketRef.current = null;
       currentSocket?.close();
+      localStore?.close();
+      storeRef.current = null;
       documentRef.current = null;
     };
   }, [document.id, document.role]);
 
   function edit(nextText: string): void {
     const currentDocument = documentRef.current;
-    const socket = socketRef.current;
-    if (currentDocument === null || socket?.readyState !== WebSocket.OPEN) {
-      setReady(false);
-      setStatus("Connection interrupted. Editing is paused while reconnecting.");
+    const localStore = storeRef.current;
+    if (
+      currentDocument === null ||
+      localStore === null ||
+      persistenceFailedRef.current
+    ) {
+      setStatus("Local document storage is not ready.");
       return;
     }
 
@@ -141,14 +255,37 @@ export function Editor({ document, onBack }: EditorProps) {
       return;
     }
     setText(currentDocument.toString());
-    for (const operation of operations) {
-      socket.send(
-        JSON.stringify({
-          type: "operation",
-          operation,
-        }),
-      );
+    if (operations.length === 0) {
+      return;
     }
+
+    persistQueueRef.current = persistQueueRef.current
+      .then(async () => {
+        await localStore.saveOperations(document.id, operations);
+        const socket = socketRef.current;
+        if (
+          syncedRef.current &&
+          socket?.readyState === WebSocket.OPEN
+        ) {
+          for (const operation of operations) {
+            try {
+              socket.send(JSON.stringify({ type: "operation", operation }));
+            } catch {
+              setStatus("Edit saved locally. Waiting to reconnect.");
+              break;
+            }
+          }
+        }
+      })
+      .catch((error: unknown) => {
+        persistenceFailedRef.current = true;
+        setReady(false);
+        setStatus(
+          error instanceof Error
+            ? `Could not save local edits: ${error.message}`
+            : "Could not save local edits.",
+        );
+      });
   }
 
   async function submitShare(event: FormEvent<HTMLFormElement>): Promise<void> {
@@ -233,7 +370,7 @@ export function Editor({ document, onBack }: EditorProps) {
             <option value="editor">Can edit</option>
             <option value="viewer">Can view</option>
           </select>
-          <button className="primary-button" disabled={sharing || !ready}>
+          <button className="primary-button" disabled={sharing || !connected}>
             {sharing ? "Sharing..." : "Invite"}
           </button>
           {shareMessage && <p className="share-message" role="status">{shareMessage}</p>}

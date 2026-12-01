@@ -70,6 +70,43 @@ describe("SimulatedNetwork", () => {
     expect(replicaA.getText()).toBe("ABC");
   });
 
+  it("converges when an insertion races a deletion at the same position", () => {
+    const { network, replicaA, replicaB, replicaC } = createReplicas();
+    const base = replicaA.insert(null, "A");
+    network.deliverAll();
+
+    const deletion = replicaA.delete(base.elementId);
+    const insertion = replicaB.insert(null, "X");
+
+    deliverMessage(network, "B", "A", insertion);
+    deliverMessage(network, "A", "B", deletion);
+    deliverMessage(network, "A", "C", deletion);
+    deliverMessage(network, "B", "C", insertion);
+
+    expectConvergence(replicaA, replicaB, replicaC);
+    expect(replicaA.getText()).toBe("X");
+    expect(replicaA.document.tombstoneCount).toBe(1);
+    expect(replicaB.document.tombstoneCount).toBe(1);
+    expect(replicaC.document.tombstoneCount).toBe(1);
+  });
+
+  it("converges when a message is deliberately delayed", () => {
+    const { network, replicaA, replicaB, replicaC } = createReplicas();
+    const base = replicaA.insert(null, "A");
+    network.deliverAll();
+
+    const insertX = replicaA.insert(base.elementId, "X");
+    const insertY = replicaB.insert(base.elementId, "Y");
+    deliverMessage(network, "A", "B", insertX);
+    deliverMessage(network, "B", "A", insertY);
+    deliverMessage(network, "B", "C", insertY);
+    expect(replicaC.getText()).toBe("AY");
+
+    deliverMessage(network, "A", "C", insertX);
+
+    expectConvergence(replicaA, replicaB, replicaC);
+  });
+
   it("ignores duplicate delivery through CRDT idempotency", () => {
     const { network, replicaA, replicaB, replicaC } = createReplicas();
     const operation = replicaA.insert(null, "A");

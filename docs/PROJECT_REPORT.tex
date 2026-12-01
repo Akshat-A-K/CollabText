@@ -1,0 +1,167 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\hypersetup{colorlinks=true,linkcolor=black,urlcolor=blue}
+
+\title{\textbf{CollabText}\\[0.4em]\large A Real-Time Collaborative Text Editor}
+\author{
+  Distributed Systems Project\\[0.8em]
+  Akshat Kotadia (2025201005) and Ankit Chavda (2025201045)
+}
+\date{1 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+CollabText is a real-time collaborative plain-text editor built around a
+Replicated Growable Array (RGA). Browser clients create uniquely identified
+insert and delete operations, save them locally, and exchange missing
+operations through an authenticated WebSocket relay. PostgreSQL stores the
+shared operation history. A three-client integration test and a network
+simulator exercise concurrent edits, offline catch-up, delayed delivery,
+reordering, duplication, and replica convergence.
+\end{abstract}
+
+\section{Project Overview}
+
+CollabText demonstrates how independent replicas can accept edits and later
+reach the same document state. Its browser application supports accounts,
+document creation, sharing, editor and viewer roles, and live plain-text
+editing. The relay checks access, persists operations, and forwards new
+operations to connected collaborators.
+
+\begin{itemize}[nosep]
+  \item RGA sequence operations with stable element and operation IDs.
+  \item Tombstone-based deletion and duplicate-operation handling.
+  \item Local operation persistence and editing during temporary disconnection.
+  \item Per-replica sequence summaries for incremental anti-entropy.
+  \item Three-client relay tests and a controllable network simulator.
+  \item Reproducible synchronization and metadata measurements.
+\end{itemize}
+
+\section{Architecture}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{0.20\textwidth}
+                              >{\raggedright\arraybackslash}p{0.29\textwidth}
+                              X}
+\textbf{Part} & \textbf{Technology} & \textbf{Purpose} \\
+\hline
+Browser app & React, Vite, TypeScript & Accounts, documents, sharing, and editor. \\
+Local storage & IndexedDB and session storage & Operation history and per-tab replica identity. \\
+Relay server & Node.js, Express, WebSocket & Access checks, anti-entropy, persistence, and delivery. \\
+Text model & TypeScript RGA & Deterministic insert and delete operation application. \\
+Database & PostgreSQL & Users, sessions, documents, memberships, and operations. \\
+Tests & Vitest and network simulator & CRDT behavior, service synchronization, and measurements. \\
+\end{tabularx}
+\end{center}
+
+The browser applies edits locally for responsive typing. IndexedDB stores each
+operation by document and operation ID. The relay stores accepted operations
+in PostgreSQL before broadcasting them to other connected editors.
+
+\section{RGA and Consistency}
+
+Each inserted code point has an element ID consisting of a replica ID and a
+counter. Its operation also records a parent element ID. Concurrent siblings
+are ordered deterministically by their IDs, so delivery order does not affect
+the final sequence. A delete marks its target element as a tombstone; the
+element remains available as an ordering anchor for later operations.
+
+The RGA records operation IDs to make application idempotent. It also retains
+an insert whose parent has yet to arrive and records a delete that arrives
+before its insert. Once replicas receive the same operation set, deterministic
+ordering and deletion state give them the same visible text. Tests compare
+both text and a stable document hash.
+
+The version summary tracks causal progress per replica. Eventual delivery of
+all accepted operations gives strong eventual consistency: replicas that have
+received the same operations converge on the same document state.
+
+\section{Offline Editing and Anti-Entropy}
+
+Each browser tab uses a UUID replica ID for a document. The ID remains stable
+for reconnects in that tab. Insert and delete operations are written to
+IndexedDB, so an open document remains editable while its network connection
+is unavailable.
+
+On connection, the browser sends a version summary. For each replica, the
+summary contains a contiguous operation prefix and any additional counters
+beyond that prefix. The relay compares this summary with its persisted
+operation set and returns missing operations together with its own summary.
+The browser applies and saves returned operations, then sends local operations
+that are absent from the relay summary. The relay persists each new operation
+once and broadcasts it to connected peers. Duplicate operation IDs are
+ignored by the database uniqueness constraint and by each RGA replica.
+
+This exchange is anti-entropy: replicas compare causal progress and transfer
+the operations missing from either side. A disconnected browser can therefore
+reconcile its local edits with remote edits after reconnecting.
+
+\section{Tombstone Safety}
+
+A tombstone can be collected after every active replica has acknowledged both
+the target insertion and its deletion, and stale replicas are prevented from
+rejoining with operations from before that stable frontier. If descendants
+still use the deleted element as a parent, compaction must preserve its
+ordering effect by reparenting descendants in traversal order or retaining a
+compact anchor. This condition protects late operations and preserves RGA
+ordering.
+
+\section{Testing and Results}
+
+The automated suite covers the CRDT, editor mapping, protocol, local storage,
+authentication, relay access, three connected clients, and reconnection.
+The network simulator applies the same operations in delayed, shuffled, and
+duplicated orders and checks convergence across three replicas.
+
+\begin{itemize}[nosep]
+  \item \texttt{pnpm test}: 45 tests passed across 7 test files.
+  \item \texttt{pnpm typecheck}: passed.
+  \item \texttt{pnpm build:web}: passed.
+  \item \texttt{pnpm measure}: completed the 100-insert and 50-delete workload.
+\end{itemize}
+
+The measurement counts UTF-8 bytes in the JSON synchronization response and
+in a serialized CRDT metadata snapshot. The metadata snapshot includes
+element IDs, parent links, tombstone flags, and operation IDs. Byte counts
+exclude WebSocket framing and JavaScript runtime heap overhead.
+
+\begin{center}
+\begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}Xr}
+\textbf{Measurement} & \textbf{Result} \\
+\hline
+Inserted characters & 100 \\
+Delete operations and retained tombstones & 50 \\
+Total operations & 150 \\
+Serialized metadata before deletions & 14,072 bytes \\
+Serialized metadata after deletions & 15,172 bytes \\
+Full synchronization response & 19,325 bytes \\
+Summary-based incremental response & 6,276 bytes \\
+Incremental response reduction & 67.5\% \\
+\end{tabularx}
+\end{center}
+
+The incremental response contains the 50 delete operations missing from a
+replica that already holds the 100 insert operations. The metadata snapshot
+grows by 1,100 bytes when the 50 tombstones and their operation IDs are added.
+Run \texttt{pnpm measure} to reproduce these values.
+
+\section{Conclusion}
+
+CollabText brings together an RGA text model, local offline operation storage,
+summary-based anti-entropy, a persistent relay, and a collaborative browser
+editor. Its tests demonstrate idempotency, deterministic concurrent edits,
+three-client message delivery, reconnect synchronization, and convergence
+under varied operation orders.
+
+\end{document}

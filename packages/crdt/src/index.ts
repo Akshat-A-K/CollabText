@@ -124,6 +124,18 @@ export class RgaDocument {
       .length;
   }
 
+  public get metadataBytes(): number {
+    const metadata = {
+      elements: [...this.elements.values()].map((element) => ({
+        elementId: element.elementId,
+        parentId: element.parentId,
+        deleted: element.deleted,
+      })),
+      operationIds: [...this.operations.keys()].sort(),
+    };
+    return new TextEncoder().encode(JSON.stringify(metadata)).length;
+  }
+
   public getVisibleElementIds(): ElementId[] {
     return this.linearizedElements()
       .filter((element) => !element.deleted)
