@@ -8,8 +8,8 @@
     :root {
       color-scheme: light;
       font-family: Arial, Helvetica, sans-serif;
-      color: #263746;
-      background: #e9edf0;
+      color: #292929;
+      background: #f7f7f7;
     }
 
     * {
@@ -42,7 +42,7 @@
 
     .topline {
       margin: 0 0 0.22in;
-      color: #526b7a;
+      color: #555555;
       font-size: 15pt;
       font-weight: bold;
       letter-spacing: 0.06em;
@@ -52,21 +52,21 @@
     h1 {
       max-width: 10in;
       margin: 0 0 0.2in;
-      color: #213747;
+      color: #222222;
       font-size: 38pt;
       line-height: 1.12;
     }
 
     h2 {
       margin: 0 0 0.34in;
-      color: #213747;
+      color: #222222;
       font-size: 30pt;
       line-height: 1.15;
     }
 
     h3 {
       margin: 0 0 0.12in;
-      color: #29485d;
+      color: #333333;
       font-size: 19pt;
     }
 
@@ -88,13 +88,13 @@
 
     .subtitle {
       max-width: 9in;
-      color: #536978;
+      color: #626262;
       font-size: 23pt;
     }
 
     .details {
       margin-top: 0.45in;
-      color: #52616b;
+      color: #626262;
       font-size: 17pt;
       line-height: 1.7;
     }
@@ -103,7 +103,7 @@
       position: absolute;
       right: 0.9in;
       bottom: 0.36in;
-      color: #7a8790;
+      color: #707070;
       font-size: 12pt;
     }
 
@@ -115,13 +115,13 @@
 
     .card {
       padding: 0.22in 0.25in;
-      border: 1px solid #d7dfe4;
-      background: #f7f9fa;
+      border: 1px solid #d5d5d5;
+      background: #f7f7f7;
     }
 
     .card p {
       margin: 0;
-      color: #52616b;
+      color: #626262;
       font-size: 16pt;
     }
 
@@ -135,14 +135,14 @@
     .step {
       min-height: 1.65in;
       padding: 0.2in;
-      border-top: 4px solid #557487;
-      background: #f4f7f8;
+      border-top: 4px solid #4a4a4a;
+      background: #f7f7f7;
     }
 
     .step strong {
       display: block;
       margin-bottom: 0.12in;
-      color: #29485d;
+      color: #333333;
       font-size: 16pt;
     }
 
@@ -153,7 +153,7 @@
 
     .small-note {
       margin-top: 0.25in;
-      color: #626f77;
+      color: #626262;
       font-size: 15pt;
     }
 
@@ -172,9 +172,228 @@
       line-height: 1.35;
     }
 
+    :root {
+      --dark: #202020;
+      --accent: #4a4a4a;
+      --ink: #292929;
+      --muted: #626262;
+      --paper: #f7f7f7;
+      --line: #d5d5d5;
+      color: var(--ink);
+      background: var(--paper);
+    }
+
+    .slide {
+      padding: 0.62in 0.78in;
+      border-top: 6px solid var(--accent);
+      background: var(--paper);
+    }
+
+    .topline {
+      color: var(--accent);
+      font-size: 13pt;
+      letter-spacing: 0.08em;
+    }
+
+    h1, h2 {
+      color: var(--dark);
+    }
+
+    h2 {
+      margin-bottom: 0.24in;
+      font-size: 28pt;
+    }
+
+    h3 {
+      color: var(--dark);
+    }
+
+    p, li {
+      color: var(--ink);
+      font-size: 17pt;
+      line-height: 1.35;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 21pt;
+    }
+
+    .small-note {
+      color: var(--muted);
+    }
+
+    .slide-number {
+      color: var(--muted);
+    }
+
+    .grid {
+      gap: 0.18in;
+    }
+
+    .card, .step {
+      border: 1px solid var(--line);
+      border-top: 4px solid var(--accent);
+      background: #ffffff;
+    }
+
+    .card p {
+      color: var(--muted);
+      font-size: 15pt;
+    }
+
+    .cover {
+      border-top: 6px solid #9a9a9a;
+      background: #ffffff;
+      color: #000000;
+    }
+
+    .cover .topline {
+      color: #444444;
+    }
+
+    .cover h1, .cover .subtitle, .cover .details {
+      color: #000000;
+    }
+
+    .cover .details {
+      margin-top: auto;
+      font-size: 16pt;
+    }
+
+    .cover .slide-number {
+      color: #666666;
+    }
+
+    .architecture {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 0.35in minmax(0, 1fr) 0.35in minmax(0, 1fr);
+      align-items: center;
+      gap: 0.06in;
+      margin: 0.35in 0 0.18in;
+    }
+
+    .arch-box {
+      min-height: 2in;
+      padding: 0.2in;
+      border: 1px solid #999999;
+      background: #ffffff;
+    }
+
+    .arch-box h3 {
+      margin-bottom: 0.18in;
+      font-size: 18pt;
+    }
+
+    .arch-box p {
+      margin: 0 0 0.1in;
+      color: var(--muted);
+      font-size: 14pt;
+      line-height: 1.35;
+    }
+
+    .arch-arrow {
+      color: var(--ink);
+      font-size: 20pt;
+      font-weight: bold;
+      text-align: center;
+    }
+
+    .flow-note {
+      padding: 0;
+      color: var(--muted);
+      font-size: 14pt;
+      line-height: 1.4;
+      text-align: center;
+    }
+
+    .callout {
+      padding: 0.17in 0.22in;
+      border-left: 5px solid var(--accent);
+      background: #ededed;
+      color: var(--ink);
+      font-size: 15pt;
+      line-height: 1.4;
+    }
+
+    .walkthrough {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 0.16in;
+      margin: 0.12in 0 0.2in;
+    }
+
+    .walk-step {
+      padding: 0.18in;
+      border: 1px solid var(--line);
+      background: #ffffff;
+    }
+
+    .walk-step b {
+      display: block;
+      margin-bottom: 0.1in;
+      color: var(--accent);
+      font-size: 15pt;
+    }
+
+    .walk-step p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 14pt;
+      line-height: 1.35;
+    }
+
+    .metric-bars {
+      display: grid;
+      gap: 0.14in;
+      margin-top: 0.18in;
+    }
+
+    .metric-label {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.15in;
+      margin-bottom: 0.04in;
+      color: var(--ink);
+      font-size: 13pt;
+    }
+
+    .bar-track {
+      height: 0.18in;
+      background: #dddddd;
+    }
+
+    .bar-fill {
+      height: 100%;
+      background: var(--accent);
+    }
+
+    .thank-you {
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      border-top: 6px solid #9a9a9a;
+      background: #ffffff;
+    }
+
+    .thank-you h1 {
+      max-width: none;
+      font-size: 48pt;
+      color: #000000;
+    }
+
+    .thank-you .subtitle {
+      margin-bottom: 0;
+      color: #444444;
+    }
+
+    .thank-you .topline, .thank-you .slide-number {
+      color: #666666;
+    }
+
     @media screen {
       .slide {
-        box-shadow: 0 2px 10px rgba(27, 44, 55, 0.12);
+        box-shadow: 0 1px 5px rgba(0, 0, 0, 0.1);
       }
     }
 
@@ -205,284 +424,193 @@
 </head>
 <body>
   <main>
-    <section class="slide">
-      <p class="topline">Course Project</p>
-      <h1>CollabText</h1>
-      <p class="subtitle">A collaborative plain-text editor</p>
+    <section class="slide cover">
+      <p class="topline">International Institute of Information Technology, Hyderabad</p>
+      <h1>Real-Time Collaborative Text Editor</h1>
+      <p class="subtitle">CollabText | Distributed Systems</p>
       <p class="details">
-        Submitted by: Akshat Kotadia (2025201005) and Ankit Chavda (2025201045)<br>
-        Course: Distributed Systems<br>
-        1 December 2026
+        Name: Akshat Kotadia (2025201005) & Ankit Chavda (2025201045)<br>
+        Faculty: Dr. Kishore Kothapalli<br>
+        2 December 2026
       </p>
-      <span class="slide-number">1 / 15</span>
+      <span class="slide-number">1 / 8</span>
     </section>
 
     <section class="slide">
-      <p class="topline">01 / Problem</p>
-      <h2>Why build a shared text editor?</h2>
-      <ul>
-        <li>People often need to work on the same notes or draft.</li>
-        <li>Two users may edit the same text at nearly the same time.</li>
-        <li>Changes can arrive at each user's browser in a different order.</li>
-        <li>The application needs a clear rule so each copy can reach the same text.</li>
-      </ul>
-      <p class="small-note">CollabText uses plain text to keep the project focused on collaboration.</p>
-      <span class="slide-number">2 / 15</span>
-    </section>
-
-    <section class="slide">
-      <p class="topline">02 / Core Capabilities</p>
-      <h2>What the project delivers</h2>
+      <p class="topline">01 / Project Goal</p>
+      <h2>Consistent editing across independent clients</h2>
       <div class="grid">
         <div class="card">
-          <h3>Account access</h3>
-          <p>Allow users to register, sign in, and sign out.</p>
+          <h3>The challenge</h3>
+          <p>Users can edit the same text at the same time. Network messages may be delayed, repeated, or delivered in different orders.</p>
         </div>
         <div class="card">
-          <h3>Shared documents</h3>
-          <p>Create documents and invite existing users.</p>
+          <h3>The approach</h3>
+          <p>An RGA gives each character a stable identity. Replicas merge operations deterministically instead of relying on changing text positions.</p>
         </div>
         <div class="card">
-          <h3>Collaboration</h3>
-          <p>Send text operations between connected users.</p>
+          <h3>Local-first editing</h3>
+          <p>Apply edits immediately and save operations locally, including while a client is offline.</p>
         </div>
         <div class="card">
-          <h3>Consistency</h3>
-          <p>Test that replicas reach the same text after receiving operations.</p>
+          <h3>Shared outcome</h3>
+          <p>After replicas receive the same operations, they display the same text and produce the same document hash.</p>
         </div>
       </div>
-      <span class="slide-number">3 / 15</span>
+      <span class="slide-number">2 / 8</span>
     </section>
 
     <section class="slide">
-      <p class="topline">03 / User Features</p>
-      <h2>Documents and access roles</h2>
-      <div class="grid">
-        <div class="card">
-          <h3>Owner</h3>
-          <p>Creates the document and shares it with existing accounts.</p>
+      <p class="topline">02 / Architecture</p>
+      <h2>Three clients, one relay, one database</h2>
+      <div class="architecture">
+        <div class="arch-box">
+          <h3>Browser clients</h3>
+          <p>React editor</p>
+          <p>Local RGA replica</p>
+          <p>IndexedDB operation store</p>
         </div>
-        <div class="card">
-          <h3>Editor</h3>
-          <p>Can open the shared document and make text changes.</p>
-        </div>
-        <div class="card">
-          <h3>Viewer</h3>
-          <p>Can open the document but cannot send editing operations.</p>
-        </div>
-        <div class="card">
-          <h3>Document list</h3>
-          <p>Shows documents available to the signed-in user.</p>
-        </div>
-      </div>
-      <p class="small-note">Sharing is by email address and the invited user must already have an account.</p>
-      <span class="slide-number">4 / 15</span>
-    </section>
-
-    <section class="slide">
-      <p class="topline">04 / Architecture</p>
-      <h2>How the parts work together</h2>
-      <div class="grid">
-        <div class="card">
-          <h3>Browser app</h3>
-          <p>React, Vite, and TypeScript display accounts, documents, sharing, and the editor.</p>
-        </div>
-        <div class="card">
+        <span class="arch-arrow" aria-hidden="true">&lt;-&gt;</span>
+        <div class="arch-box">
           <h3>Relay server</h3>
-          <p>Node.js, Express, and WebSocket handle requests, access checks, and edit delivery.</p>
+          <p>Node.js and Express</p>
+          <p>WebSocket and access checks</p>
+          <p>Version-summary sync</p>
         </div>
-        <div class="card">
-          <h3>Text model</h3>
-          <p>The TypeScript RGA applies insert and delete operations to a document.</p>
-        </div>
-        <div class="card">
-          <h3>Database</h3>
-          <p>PostgreSQL stores accounts, sessions, documents, memberships, and operations.</p>
+        <span class="arch-arrow" aria-hidden="true">&lt;-&gt;</span>
+        <div class="arch-box">
+          <h3>PostgreSQL</h3>
+          <p>Users and sessions</p>
+          <p>Documents and memberships</p>
+          <p>Operation history</p>
         </div>
       </div>
-      <p class="small-note">A separate simulator controls message ordering, delay, duplication, and disconnection.</p>
-      <span class="slide-number">5 / 15</span>
+      <p class="flow-note">Clients send operations to the relay. The relay persists each new operation before broadcasting it to connected peers.</p>
+      <p class="small-note">A network simulator separately tests delayed, reordered, duplicated, and interrupted delivery.</p>
+      <span class="slide-number">3 / 8</span>
     </section>
 
     <section class="slide">
-      <p class="topline">05 / Data</p>
-      <h2>What is saved in PostgreSQL?</h2>
+      <p class="topline">03 / RGA Example</p>
+      <h2>Concurrent edits converge to the same text</h2>
+      <p>Each inserted character has a stable ID and a parent ID. Concurrent siblings are sorted by ID.</p>
+      <div class="walkthrough">
+        <div class="walk-step">
+          <b>1. Shared start</b>
+          <p>Alice inserts A as A:1. All clients display A.</p>
+        </div>
+        <div class="walk-step">
+          <b>2. Alice inserts</b>
+          <p>Alice inserts X after A:1, creating A:2.</p>
+        </div>
+        <div class="walk-step">
+          <b>3. Bob inserts</b>
+          <p>Bob independently inserts Y after A:1, creating B:2.</p>
+        </div>
+        <div class="walk-step">
+          <b>4. Merge</b>
+          <p>Equal counters sort by replica ID: A:2 before B:2. The result is AXY.</p>
+        </div>
+      </div>
+      <p class="callout"><strong>Concurrent delete and insert:</strong> Alice deletes A:1 while Bob inserts X at the start. All replicas show X; A:1 remains as a tombstone.</p>
+      <p class="small-note">Duplicates are ignored. A delete received before its insert is remembered. The test compares text and hashes across three replicas.</p>
+      <span class="slide-number">4 / 8</span>
+    </section>
+
+    <section class="slide">
+      <p class="topline">04 / Offline and Synchronization</p>
+      <h2>Keep editing, then exchange what is missing</h2>
+      <div class="walkthrough">
+        <div class="walk-step">
+          <b>1. Edit locally</b>
+          <p>Apply each change to the local RGA immediately.</p>
+        </div>
+        <div class="walk-step">
+          <b>2. Save operations</b>
+          <p>Store operations in IndexedDB. Editing continues offline.</p>
+        </div>
+        <div class="walk-step">
+          <b>3. Compare summaries</b>
+          <p>On reconnect, send per-replica counters to identify missing operations.</p>
+        </div>
+        <div class="walk-step">
+          <b>4. Catch up</b>
+          <p>Exchange missing operations. Operation IDs make duplicate delivery safe.</p>
+        </div>
+      </div>
+      <p class="callout"><strong>Offline toggle:</strong> Work offline closes the WebSocket while preserving local editing. Go online reconnects and starts synchronization.</p>
+      <p class="small-note">When replicas receive the same operation set, deterministic RGA ordering gives them the same visible text.</p>
+      <span class="slide-number">5 / 8</span>
+    </section>
+
+    <section class="slide">
+      <p class="topline">05 / Tests and Measurements</p>
+      <h2>Convergence and communication cost</h2>
       <div class="grid">
         <div class="card">
-          <h3>Users and sessions</h3>
-          <p>User email and password hash are stored. Sessions store a token hash and expiry time.</p>
+          <h3>Validation</h3>
+          <p><strong>45 tests across 7 files</strong> cover RGA operations, offline storage, relay sync, and three-client convergence.</p>
+          <p>Delayed, reordered, and duplicated messages are included.</p>
         </div>
         <div class="card">
-          <h3>Documents</h3>
-          <p>Each document has a title, creator, and created and updated times.</p>
+          <h3>Synchronization payload</h3>
+          <div class="metric-bars">
+            <div>
+              <div class="metric-label"><span>Full response</span><strong>19,325 B</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div>
+            </div>
+            <div>
+              <div class="metric-label"><span>Incremental response</span><strong>6,276 B</strong></div>
+              <div class="bar-track"><div class="bar-fill" style="width: 32.5%"></div></div>
+            </div>
+          </div>
+          <p><strong>67.5% fewer bytes</strong> for this workload.</p>
         </div>
         <div class="card">
-          <h3>Memberships</h3>
-          <p>A document and user pair has an owner, editor, or viewer role.</p>
+          <h3>Metadata growth</h3>
+          <p>14,072 B before deletion; 15,172 B after 50 deletions. The retained tombstones and operation IDs add 1,100 B.</p>
         </div>
         <div class="card">
-          <h3>Operations</h3>
-          <p>Each accepted operation is saved with its document and operation ID.</p>
+          <h3>Repeatable workload</h3>
+          <p>100 inserted characters, 50 delete operations, 150 operations total, and 50 retained tombstones.</p>
         </div>
       </div>
-      <span class="slide-number">6 / 15</span>
+      <p class="small-note">Typecheck and web build pass. Run pnpm measure to reproduce the JSON byte counts; WebSocket framing and runtime heap are excluded.</p>
+      <span class="slide-number">6 / 8</span>
     </section>
 
     <section class="slide">
-      <p class="topline">06 / Access Checks</p>
-      <h2>How the relay protects a document</h2>
-      <ul class="compact">
-        <li>The relay checks the session before serving account and document requests.</li>
-        <li>It checks membership before opening a document connection.</li>
-        <li>Only the owner can share the document or change a member's role.</li>
-        <li>A viewer cannot send edit operations. The relay checks the role and replica ID.</li>
-        <li>Passwords use scrypt hashes; session tokens are stored as hashes.</li>
-      </ul>
-      <p class="small-note">The relay enforces session, membership, role, and replica identity checks.</p>
-      <span class="slide-number">7 / 15</span>
-    </section>
-
-    <section class="slide">
-      <p class="topline">07 / RGA Text Model</p>
-      <h2>How a document is represented</h2>
-      <ul class="compact">
-        <li>The document is a sequence of inserted character elements.</li>
-        <li>Each element ID has a replica ID and a counter.</li>
-        <li>An insert stores one character and the ID of its parent element.</li>
-        <li>A delete marks an element as a tombstone instead of removing its structure.</li>
-        <li>Visible text is built by walking elements in a fixed order and skipping tombstones.</li>
-      </ul>
-      <p class="small-note">The current model accepts one Unicode code point per insert.</p>
-      <span class="slide-number">8 / 15</span>
-    </section>
-
-    <section class="slide">
-      <p class="topline">08 / Concurrent Changes</p>
-      <h2>Handling different operation orders</h2>
-      <ul class="compact">
-        <li>Concurrent inserts with the same parent use a deterministic sort rule.</li>
-        <li>Receiving the same operation twice does not add the text twice.</li>
-        <li>A delete received before its insert is remembered.</li>
-        <li>An insert received before its parent is kept and shown when the parent arrives.</li>
-        <li>The simulator checks that replicas converge after selected delivery orders.</li>
-      </ul>
-      <p class="small-note">Eventual delivery of the same operations gives strong eventual consistency.</p>
-      <span class="slide-number">9 / 15</span>
-    </section>
-
-    <section class="slide">
-      <p class="topline">09 / Edit Flow</p>
-      <h2>From typing to another user</h2>
-      <div class="flow">
-        <div class="step">
-          <strong>1. Connect</strong>
-          <span>The browser opens a WebSocket after access checks.</span>
-        </div>
-        <div class="step">
-          <strong>2. Load</strong>
-          <span>The relay compares version summaries and returns missing operations.</span>
-        </div>
-        <div class="step">
-          <strong>3. Create</strong>
-          <span>The browser maps a text change to insert and delete operations.</span>
-        </div>
-        <div class="step">
-          <strong>4. Deliver</strong>
-          <span>The relay saves an accepted operation, then sends it to peers.</span>
-        </div>
-      </div>
-      <p class="small-note">The browser applies edits locally, saves operations in IndexedDB, and relays them to peers.</p>
-      <span class="slide-number">10 / 15</span>
-    </section>
-
-    <section class="slide">
-      <p class="topline">10 / Reconnect</p>
-      <h2>How replicas catch up</h2>
-      <ul class="compact">
-        <li>The browser saves each local operation and remains editable during a connection loss.</li>
-        <li>On reconnect, the browser sends a per-replica version summary.</li>
-        <li>The relay returns operations missing from the browser and its own summary.</li>
-        <li>The browser sends local operations missing from the relay.</li>
-        <li>Operation IDs make replay and duplicate delivery idempotent.</li>
-      </ul>
-      <span class="slide-number">11 / 15</span>
-    </section>
-
-    <section class="slide">
-      <p class="topline">11 / Tests and Measurements</p>
-      <h2>Convergence and measured growth</h2>
+      <p class="topline">06 / Project Outcomes</p>
+      <h2>A tested local-first collaboration system</h2>
       <div class="grid">
         <div class="card">
-          <h3>45 automated tests</h3>
-          <p>Seven test files cover RGA, offline storage, protocol, relay, and three-client collaboration.</p>
-        </div>
-        <div class="card">
-          <h3>Measurement workload</h3>
-          <p>100 insertions and 50 deletions produce 50 retained tombstones across 150 operations.</p>
-        </div>
-        <div class="card">
-          <h3>Metadata snapshot</h3>
-          <p>14,072 bytes before deletes and 15,172 bytes after deletes: a 1,100-byte increase.</p>
-        </div>
-        <div class="card">
-          <h3>Sync response bytes</h3>
-          <p>Full response: 19,325 bytes. Incremental response: 6,276 bytes, a 67.5% reduction.</p>
-        </div>
-      </div>
-      <p class="small-note">Typecheck and browser build pass. Run pnpm measure to reproduce the measurements.</p>
-      <span class="slide-number">12 / 15</span>
-    </section>
-
-    <section class="slide">
-      <p class="topline">12 / Local Demo</p>
-      <h2>How to try the application</h2>
-      <ol class="compact">
-        <li>Use Node.js 22 or later, pnpm 12, and Docker Desktop.</li>
-        <li>Set local database values in a private .env file and start PostgreSQL with Docker Compose.</li>
-        <li>Install dependencies, then run the database migration.</li>
-        <li>Start the relay and web app in separate terminals.</li>
-        <li>Create three accounts, share a document with two editors, and open three browser tabs.</li>
-        <li>Disconnect one tab, make an edit, reconnect, and observe operation catch-up.</li>
-      </ol>
-      <p class="small-note">The web app is served locally on port 5173 and the relay on port 3000.</p>
-      <span class="slide-number">13 / 15</span>
-    </section>
-
-    <section class="slide">
-      <p class="topline">13 / Project Outcomes</p>
-      <h2>A complete collaborative editing workflow</h2>
-      <div class="grid">
-        <div class="card">
-          <h3>Editor and relay</h3>
+          <h3>Implemented</h3>
           <ul>
-            <li>RGA inserts, deletes, unique IDs, and tombstones</li>
-            <li>IndexedDB offline edits and stable tab identity</li>
-            <li>Persisted WebSocket relay and access roles</li>
-            <li>Version-summary anti-entropy after reconnect</li>
+            <li>RGA insertions, deletions, stable IDs, and tombstones</li>
+            <li>IndexedDB storage for offline operations</li>
+            <li>Persistent relay with document access roles</li>
+            <li>Summary-based synchronization after reconnect</li>
           </ul>
         </div>
         <div class="card">
-          <h3>Distributed behavior</h3>
+          <h3>Verified</h3>
           <ul>
-            <li>Three-client concurrent edit and relay tests</li>
-            <li>Delayed, reordered, and duplicated message delivery</li>
-            <li>Same-position concurrent insertion and deletion</li>
-            <li>Measured synchronization bytes and metadata growth</li>
+            <li>Three replicas converge after concurrent edits</li>
+            <li>Delayed, reordered, and repeated delivery is handled</li>
+            <li>Text and document hashes match after synchronization</li>
+            <li>Sync bytes and metadata growth are measured</li>
           </ul>
         </div>
       </div>
-      <p class="small-note">Safe tombstone collection requires all replicas to acknowledge insert and delete operations before stale replicas rejoin.</p>
-      <span class="slide-number">14 / 15</span>
+      <p class="callout"><strong>Safe tombstone removal:</strong> Wait until participating replicas have acknowledged both insertion and deletion, prevent stale replicas from rejoining, and preserve the ordering of descendants.</p>
+      <span class="slide-number">7 / 8</span>
     </section>
 
-    <section class="slide">
-      <p class="topline">14 / Conclusion</p>
-      <h2>Replicas converge through shared operations</h2>
-      <p>CollabText combines a browser editor, IndexedDB, a persistent relay, PostgreSQL, and an RGA text model.</p>
-      <p>Editors can work offline, reconnect with sequence summaries, and converge after concurrent changes.</p>
-      <p>Automated tests, typecheck, browser build, and reproducible measurement runs pass.</p>
-      <p class="small-note">Thank you</p>
-      <span class="slide-number">15 / 15</span>
+    <section class="slide thank-you">
+      <p class="topline">CollabText | Distributed Systems</p>
+      <h1>Thank You</h1>
+      <p class="subtitle">Questions?</p>
+      <span class="slide-number">8 / 8</span>
     </section>
   </main>
 </body>
