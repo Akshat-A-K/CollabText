@@ -21,9 +21,12 @@ export function Editor({ document, onBack }: EditorProps) {
   const persistQueueRef = useRef<Promise<void>>(Promise.resolve());
   const syncedRef = useRef(false);
   const persistenceFailedRef = useRef(false);
+  const offlineModeRef = useRef(false);
+  const connectionModeRef = useRef<((offline: boolean) => void) | null>(null);
   const [text, setText] = useState("");
   const [ready, setReady] = useState(false);
   const [connected, setConnected] = useState(false);
+  const [offlineMode, setOfflineMode] = useState(false);
   const [status, setStatus] = useState("Connecting...");
   const [role, setRole] = useState(document.role);
   const [shareEmail, setShareEmail] = useState("");
@@ -36,6 +39,8 @@ export function Editor({ document, onBack }: EditorProps) {
     let retryTimer: number | undefined;
     let currentSocket: WebSocket | null = null;
     let localStore: LocalDocumentStore | null = null;
+    offlineModeRef.current = false;
+    setOfflineMode(false);
     setReady(false);
     setConnected(false);
     setText("");
@@ -46,9 +51,15 @@ export function Editor({ document, onBack }: EditorProps) {
     syncedRef.current = false;
     persistenceFailedRef.current = false;
     persistQueueRef.current = Promise.resolve();
+    connectionModeRef.current = null;
 
     function connect(): void {
-      if (!active || localStore === null || documentRef.current === null) {
+      if (
+        !active ||
+        offlineModeRef.current ||
+        localStore === null ||
+        documentRef.current === null
+      ) {
         return;
       }
       const scheme = window.location.protocol === "https:" ? "wss:" : "ws:";
@@ -58,7 +69,7 @@ export function Editor({ document, onBack }: EditorProps) {
       socketRef.current = socket;
 
       socket.onopen = () => {
-        if (active) {
+        if (active && !offlineModeRef.current && socketRef.current === socket) {
           setStatus("Synchronizing local edits...");
           void persistQueueRef.current
             .then(() => {
@@ -95,6 +106,13 @@ export function Editor({ document, onBack }: EditorProps) {
       socket.onmessage = (event: MessageEvent<string>) => {
         messageQueue = messageQueue
           .then(async () => {
+            if (
+              !active ||
+              offlineModeRef.current ||
+              socketRef.current !== socket
+            ) {
+              return;
+            }
             let payload: unknown;
             try {
               payload = JSON.parse(event.data);
@@ -123,6 +141,13 @@ export function Editor({ document, onBack }: EditorProps) {
                 currentDocument.apply(operation);
               }
               await persistQueueRef.current;
+              if (
+                !active ||
+                offlineModeRef.current ||
+                socketRef.current !== socket
+              ) {
+                return;
+              }
               const missing = currentDocument.getMissingOperations(
                 message.summary,
               );
@@ -175,8 +200,12 @@ export function Editor({ document, onBack }: EditorProps) {
       };
 
       socket.onclose = () => {
+        const isCurrentSocket = socketRef.current === socket;
         syncedRef.current = false;
-        if (!active) {
+        if (isCurrentSocket) {
+          socketRef.current = null;
+        }
+        if (!active || offlineModeRef.current || !isCurrentSocket) {
           return;
         }
         setConnected(false);
@@ -184,6 +213,29 @@ export function Editor({ document, onBack }: EditorProps) {
         retryTimer = window.setTimeout(connect, 1200);
       };
     }
+
+    function changeConnectionMode(offline: boolean): void {
+      offlineModeRef.current = offline;
+      setOfflineMode(offline);
+      if (offline) {
+        if (retryTimer !== undefined) {
+          window.clearTimeout(retryTimer);
+          retryTimer = undefined;
+        }
+        syncedRef.current = false;
+        setConnected(false);
+        setStatus("Offline mode. Local edits will sync when you go online.");
+        const socket = socketRef.current;
+        socketRef.current = null;
+        socket?.close();
+        return;
+      }
+
+      setStatus("Connecting and synchronizing local edits...");
+      connect();
+    }
+
+    connectionModeRef.current = changeConnectionMode;
 
     void (async () => {
       try {
@@ -205,8 +257,12 @@ export function Editor({ document, onBack }: EditorProps) {
         documentRef.current = localDocument;
         setText(localDocument.toString());
         setReady(true);
-        setStatus("Local document ready. Connecting...");
-        connect();
+        if (offlineModeRef.current) {
+          setStatus("Offline mode. Local edits will sync when you go online.");
+        } else {
+          setStatus("Local document ready. Connecting...");
+          connect();
+        }
       } catch (error) {
         if (active) {
           setStatus(
@@ -223,6 +279,8 @@ export function Editor({ document, onBack }: EditorProps) {
       if (retryTimer !== undefined) {
         window.clearTimeout(retryTimer);
       }
+      offlineModeRef.current = true;
+      connectionModeRef.current = null;
       socketRef.current = null;
       currentSocket?.close();
       localStore?.close();
@@ -230,6 +288,10 @@ export function Editor({ document, onBack }: EditorProps) {
       documentRef.current = null;
     };
   }, [document.id, document.role]);
+
+  function toggleConnectionMode(): void {
+    connectionModeRef.current?.(!offlineModeRef.current);
+  }
 
   function edit(nextText: string): void {
     const currentDocument = documentRef.current;
@@ -311,9 +373,20 @@ export function Editor({ document, onBack }: EditorProps) {
         <button className="quiet-button" onClick={onBack}>
           All documents
         </button>
-        <div className="save-status">
-          <span className={`status-dot ${ready ? "online" : ""}`} />
-          <span>{status}</span>
+        <div className="connection-controls">
+          <div className="save-status">
+            <span className={`status-dot ${ready ? "online" : ""}`} />
+            <span>{status}</span>
+          </div>
+          <button
+            className="primary-button connection-mode-button"
+            type="button"
+            aria-pressed={offlineMode}
+            disabled={!ready}
+            onClick={toggleConnectionMode}
+          >
+            {offlineMode ? "Go online" : "Work offline"}
+          </button>
         </div>
       </div>
 

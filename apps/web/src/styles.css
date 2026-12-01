@@ -402,6 +402,16 @@ textarea:focus {
   font-size: 12px;
 }
 
+.connection-controls {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.connection-mode-button {
+  white-space: nowrap;
+}
+
 .status-dot {
   width: 8px;
   height: 8px;
@@ -530,6 +540,22 @@ textarea:focus {
 
   .workspace {
     padding-top: 42px;
+  }
+
+  .editor-toolbar {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .connection-controls {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .save-status {
+    max-width: 190px;
+    text-align: right;
   }
 
   .create-document {
